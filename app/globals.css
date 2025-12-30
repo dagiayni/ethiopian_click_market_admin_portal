@@ -1,26 +1,115 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@theme {
+  --color-primary-dark: #111111;
+  --color-secondary-dark: #2F2F2F;
+  --color-light-bg: #F6F6F6;
+  --color-accent: #FFCB74;
 
-@theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-border: var(--border);
+  --color-muted-foreground: var(--muted-foreground);
+}
+
+:root {
+  --background: #F6F6F6;
+  --foreground: #111111;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #111111;
+  --accent: #FFCB74;
+  --accent-foreground: #111111;
+  --card: #FFFFFF;
+  --card-foreground: #111111;
+  --border: #E5E5E5;
+  --muted-foreground: #71717A;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+.dark {
+  --background: #111111;
+  --foreground: #F6F6F6;
+  --sidebar: #2F2F2F;
+  --sidebar-foreground: #F6F6F6;
+  --accent: #FFCB74;
+  --accent-foreground: #111111;
+  --card: #2F2F2F;
+  --card-foreground: #F6F6F6;
+  --border: #3F3F3F;
+  --muted-foreground: #A1A1AA;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-feature-settings: "rlig" 1, "calt" 1;
+    transition: background-color 0.3s ease, color 0.3s ease;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer utilities {
+  .glass {
+    background-color: rgb(255 255 255 / 20%);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgb(255 255 255 / 10%);
+  }
+
+  .luxury-shadow {
+    box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.1);
+  }
+
+  .text-accent {
+    color: var(--accent);
+  }
+
+  .bg-accent {
+    background-color: var(--accent);
+  }
+
+  .border-accent {
+    border-color: var(--accent);
+  }
+
+  /* Fix for select options visibility */
+  select option {
+    background-color: var(--card);
+    color: var(--foreground);
+  }
+
+  @keyframes shake {
+
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+
+    10%,
+    30%,
+    50%,
+    70%,
+    90% {
+      transform: translateX(-5px);
+    }
+
+    20%,
+    40%,
+    60%,
+    80% {
+      transform: translateX(5px);
+    }
+  }
+
+  .animate-shake {
+    animation: shake 0.5s cubic-bezier(.36, .07, .19, .97) both;
+  }
 }

@@ -1,65 +1,119 @@
-import Image from "next/image";
+import {
+  TrendingUp,
+  Users,
+  Package,
+  DollarSign,
+  ArrowUpRight,
+  ArrowDownRight,
+  ShoppingBag
+} from "lucide-react";
+
+const stats = [
+  {
+    title: "Total Revenue",
+    value: "$45,231.89",
+    change: "+20.1%",
+    trend: "up",
+    icon: DollarSign,
+  },
+  {
+    title: "Active Clients",
+    value: "2,350",
+    change: "+180.1%",
+    trend: "up",
+    icon: Users,
+  },
+  {
+    title: "Product Sales",
+    value: "+12,234",
+    change: "+19%",
+    trend: "up",
+    icon: Package,
+  },
+  {
+    title: "Active Now",
+    value: "+573",
+    change: "+201 since last hour",
+    trend: "up",
+    icon: TrendingUp,
+  },
+];
 
 export default function Home() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <div className="space-y-10">
+      {/* Welcome Header */}
+      <div>
+        <h1 className="text-3xl font-light tracking-tight text-foreground">
+          Welcome back, <span className="font-semibold italic">Admin</span>
+        </h1>
+        <p className="text-muted-foreground mt-2">
+          Here's what's happening with Ethiopian Click Market today.
+        </p>
+      </div>
+
+      {/* Stats Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        {stats.map((stat, i) => (
+          <div
+            key={i}
+            className="p-6 rounded-2xl bg-card border border-border luxury-shadow group hover:border-accent/40 transition-all duration-300"
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            <div className="flex items-center justify-between mb-4">
+              <div className="p-2.5 rounded-xl bg-secondary-dark/5 dark:bg-white/5 border border-border group-hover:bg-accent/10 group-hover:border-accent/20 transition-all">
+                <stat.icon className="text-muted-foreground group-hover:text-accent transition-colors" size={20} />
+              </div>
+              <div className={stat.trend === "up" ? "text-emerald-500 flex items-center gap-1 text-xs" : "text-rose-500 flex items-center gap-1 text-xs"}>
+                {stat.trend === "up" ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
+                {stat.change}
+              </div>
+            </div>
+            <p className="text-sm font-medium text-muted-foreground uppercase tracking-widest">{stat.title}</p>
+            <h3 className="text-2xl font-bold mt-1 tracking-tight">{stat.value}</h3>
+          </div>
+        ))}
+      </div>
+
+      {/* Recent Activity / Quick Actions Section */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {/* Main Activity Chart Area (Placeholder) */}
+        <div className="lg:col-span-2 rounded-2xl bg-card border border-border luxury-shadow p-8 min-h-[400px] flex flex-col">
+          <div className="flex items-center justify-between mb-8">
+            <h4 className="text-lg font-semibold tracking-tight uppercase">Revenue Overview</h4>
+            <div className="p-1 px-2 rounded-lg bg-secondary-dark/5 dark:bg-white/5 border border-border text-xs text-muted-foreground">
+              Last 30 Days
+            </div>
+          </div>
+          <div className="flex-1 flex items-center justify-center border-2 border-dashed border-border rounded-xl">
+            <p className="text-muted-foreground text-sm font-medium">Chart visualization coming soon</p>
+          </div>
         </div>
-      </main>
+
+        {/* Quick Actions / Recent Orders */}
+        <div className="rounded-2xl bg-card border border-border luxury-shadow p-8">
+          <h4 className="text-lg font-semibold tracking-tight uppercase mb-6">Recent Sales</h4>
+          <div className="space-y-6">
+            {[1, 2, 3, 4, 5].map((_, i) => (
+              <div key={i} className="flex items-center gap-4 group">
+                <div className="w-10 h-10 rounded-full bg-secondary-dark/5 dark:bg-white/5 border border-border flex items-center justify-center group-hover:border-accent/30 group-hover:bg-accent/5 transition-all">
+                  <ShoppingBag size={18} className="text-muted-foreground group-hover:text-accent" />
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm font-semibold">Traditional Dress #00{i + 1}</p>
+                  <p className="text-[11px] text-muted-foreground uppercase tracking-tighter">Customer Name</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-bold">$129.00</p>
+                  <p className="text-[10px] text-emerald-500 font-medium">Success</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <button className="w-full mt-8 py-3 rounded-xl border border-accent text-accent hover:bg-accent hover:text-primary-dark font-medium text-sm transition-all duration-300">
+            View All Sales
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
