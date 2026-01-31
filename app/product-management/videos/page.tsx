@@ -8,7 +8,6 @@ import {
     Trash2,
     Heart,
     Eye,
-    MoreVertical,
     X,
     Upload,
     Check,
@@ -17,63 +16,116 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
+import { useEffect } from "react";
+import { adminApi, BASE_URL } from "@/lib/api";
 
-const initialVideos = [
-    {
-        id: 1,
-        title: "Habesha Silk Showcase",
-        product: "Luxury Habesha Dress",
-        likes: 1240,
-        views: 5200,
-        thumbnail: "https://images.unsplash.com/photo-1518117768404-f4437de61317?auto=format&fit=crop&q=80&w=400&h=250",
-        date: "Dec 25, 2025"
-    },
-    {
-        id: 2,
-        title: "Handmade Scarf Process",
-        product: "Handwoven Scarf",
-        likes: 850,
-        views: 3100,
-        thumbnail: "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&q=80&w=400&h=250",
-        date: "Dec 20, 2025"
-    },
-    {
-        id: 3,
-        title: "Coffee Ceremony Ritual",
-        product: "Ethiopian Coffee Set",
-        likes: 2100,
-        views: 8400,
-        thumbnail: "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&q=80&w=400&h=250",
-        date: "Dec 18, 2025"
-    }
-];
-
-const availableProducts = [
-    "Luxury Habesha Dress",
-    "Handwoven Scarf",
-    "Ethiopian Coffee Set",
-    "Leather Handbag",
-    "Silver Cross Necklace"
-];
+const getVideoUrl = (url: string | null) => {
+    if (!url) return "";
+    if (url.startsWith('http')) return url;
+    const cleanPath = url.replace(/^\/?(uploads\/)?/, '');
+    return `${BASE_URL}/uploads/${cleanPath}`;
+};
 
 export default function VideoManagementPage() {
-    const [videos, setVideos] = useState(initialVideos);
+    const [videos, setVideos] = useState<any[]>([]);
+    const [products, setProducts] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [isDragging, setIsDragging] = useState(false);
+    const [isUploading, setIsUploading] = useState(false);
+    const [selectedProductId, setSelectedProductId] = useState("");
+    const [videoTitle, setVideoTitle] = useState("");
+    const [videoFile, setVideoFile] = useState<File | null>(null);
+    const [videoPreview, setVideoPreview] = useState<string | null>(null);
+    const [playingVideo, setPlayingVideo] = useState<any>(null);
+    const [editingVideo, setEditingVideo] = useState<any>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+        fetchData();
+    }, []);
+
+    const fetchData = async () => {
+        try {
+            setLoading(true);
+            const [videoData, productData] = await Promise.all([
+                adminApi.getVideos(),
+                adminApi.getProducts()
+            ]);
+            setVideos(videoData);
+            setProducts(productData);
+            setError(null);
+        } catch (err: any) {
+            setError(err.message || "Failed to load video content");
+            console.error("Failed to fetch data:", err);
+        } finally {
+            setLoading(false);
+        }
+    };
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (file) {
-            console.log("File selected:", file.name);
-            // In a real app, you would handle the file upload here. 
-            // For now, we'll just log it.
+            setVideoFile(file);
+            setVideoPreview(URL.createObjectURL(file));
         }
     };
 
-    const handleDelete = (id: number) => {
-        setVideos(videos.filter(v => v.id !== id));
+    const resetModal = () => {
+        setSelectedProductId("");
+        setVideoTitle("");
+        setVideoFile(null);
+        setVideoPreview(null);
+        setEditingVideo(null);
+        setIsModalOpen(false);
+    };
+
+    const openEditModal = (video: any) => {
+        setEditingVideo(video);
+        setVideoTitle(video.title || "");
+        setSelectedProductId(video.product_id?.toString() || "");
+        setIsModalOpen(true);
+    };
+
+    const handleDelete = async (id: number) => {
+        if (!confirm("Are you sure you want to delete this video?")) return;
+        try {
+            await adminApi.deleteVideo(id);
+            setVideos(videos.filter(v => v.id !== id));
+        } catch (err: any) {
+            alert("Failed to delete video: " + err.message);
+        }
+    };
+
+    const handleUpload = async () => {
+        if (!selectedProductId || (!videoFile && !editingVideo)) {
+            alert("Please select a product and a video file");
+            return;
+        }
+
+        try {
+            setIsUploading(true);
+            if (editingVideo) {
+                await adminApi.updateVideo(editingVideo.id, {
+                    title: videoTitle || "Video Showcase",
+                    product_id: selectedProductId
+                });
+            } else {
+                const formData = new FormData();
+                formData.append("video", videoFile!);
+                formData.append("product_id", selectedProductId);
+                formData.append("title", videoTitle || "Video Showcase");
+                await adminApi.uploadVideo(formData);
+            }
+            resetModal();
+            fetchData();
+        } catch (err: any) {
+            alert("Action failed: " + err.message);
+        } finally {
+            setIsUploading(false);
+        }
     };
 
     const handleDragOver = (e: React.DragEvent) => {
@@ -90,7 +142,11 @@ export default function VideoManagementPage() {
         setIsDragging(false);
         const files = e.dataTransfer.files;
         if (files && files.length > 0) {
-            console.log("File dropped:", files[0].name);
+            const file = files[0];
+            if (file.type.startsWith('video/')) {
+                setVideoFile(file);
+                setVideoPreview(URL.createObjectURL(file));
+            }
         }
     };
 
@@ -102,7 +158,10 @@ export default function VideoManagementPage() {
                     <p className="text-xs sm:text-sm text-muted-foreground mt-1">Manage product showcases and promotional videos</p>
                 </div>
                 <button
-                    onClick={() => setIsModalOpen(true)}
+                    onClick={() => {
+                        resetModal();
+                        setIsModalOpen(true);
+                    }}
                     className="w-full sm:w-auto bg-accent text-primary-dark px-6 py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 hover:opacity-90 transition-all shadow-lg shadow-accent/20"
                 >
                     <Plus size={18} /> Upload Video
@@ -120,73 +179,95 @@ export default function VideoManagementPage() {
                         onChange={(e) => setSearchQuery(e.target.value)}
                     />
                 </div>
-                <div className="hidden md:flex gap-2">
-                    <button className="px-4 py-2 text-xs font-bold uppercase tracking-widest text-accent bg-accent/10 rounded-lg">All</button>
-                    <button className="px-4 py-2 text-xs font-bold uppercase tracking-widest text-muted-foreground hover:text-foreground">Trending</button>
-                    <button className="px-4 py-2 text-xs font-bold uppercase tracking-widest text-muted-foreground hover:text-foreground">Recent</button>
+            </div>
+
+            {loading ? (
+                <div className="text-center py-20 text-muted-foreground uppercase tracking-widest text-xs">Loading media assets...</div>
+            ) : error ? (
+                <div className="text-center py-20 flex flex-col items-center gap-4">
+                    <p className="text-rose-500 uppercase tracking-widest text-xs font-semibold">Error: {error}</p>
+                    <button onClick={fetchData} className="text-accent underline text-xs uppercase tracking-widest font-bold">Retry</button>
                 </div>
-            </div>
+            ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                    {videos.map((video) => (
+                        <motion.div
+                            layout
+                            key={video.id}
+                            className="group bg-card border border-border rounded-[2rem] overflow-hidden luxury-shadow transition-all hover:border-accent/40 flex flex-col h-full"
+                        >
+                            <div className="relative aspect-[9/16] bg-black overflow-hidden">
+                                <video
+                                    src={getVideoUrl(video.video_url)}
+                                    className="w-full h-full object-cover"
+                                    preload="metadata"
+                                />
+                                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                    <button
+                                        onClick={() => setPlayingVideo(video)}
+                                        className="p-4 rounded-full bg-white/20 backdrop-blur-md border border-white/30 text-white hover:scale-110 transition-transform shadow-xl"
+                                    >
+                                        <Play size={24} fill="white" />
+                                    </button>
+                                </div>
+                                <div className="absolute top-4 right-4 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <button
+                                        onClick={() => handleDelete(video.id)}
+                                        className="p-2.5 rounded-xl bg-black/60 backdrop-blur-md text-white hover:bg-rose-500 transition-all border border-white/10"
+                                    >
+                                        <Trash2 size={16} />
+                                    </button>
+                                </div>
+                                <div className="absolute bottom-4 left-4 z-10 flex flex-wrap gap-2">
+                                    <div className="px-3 py-1 rounded-full bg-black/60 backdrop-blur-md text-[9px] text-white font-bold uppercase tracking-widest border border-white/10">
+                                        REEL
+                                    </div>
+                                </div>
+                            </div>
 
-            {/* Videos Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                {videos.map((video) => (
-                    <motion.div
-                        layout
-                        key={video.id}
-                        className="group bg-card border border-border rounded-3xl overflow-hidden luxury-shadow transition-all hover:border-accent/40"
+                            <div className="p-5 flex flex-col flex-1">
+                                <div className="mb-3">
+                                    <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-accent block mb-1">
+                                        {video.product?.title || "No Linked Product"}
+                                    </span>
+                                    <h3 className="text-base font-bold tracking-tight line-clamp-2 leading-tight">
+                                        {video.title || video.product?.title || "Video Showcase"}
+                                    </h3>
+                                </div>
+
+                                <div className="mt-auto pt-4 border-t border-border/50 flex items-center justify-between">
+                                    <div className="flex items-center gap-3 text-muted-foreground text-[11px] font-bold">
+                                        <span className="flex items-center gap-1"><Heart size={14} className="text-rose-500" /> {video.likes_count || 0}</span>
+                                        <span className="flex items-center gap-1"><Eye size={14} /> {video.views_count || 0}</span>
+                                    </div>
+                                    <button
+                                        onClick={() => openEditModal(video)}
+                                        className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-widest text-muted-foreground hover:text-accent transition-colors"
+                                    >
+                                        Edit <ChevronRight size={14} />
+                                    </button>
+                                </div>
+                            </div>
+                        </motion.div>
+                    ))}
+
+                    {/* Upload Card */}
+                    <button
+                        onClick={() => setIsModalOpen(true)}
+                        className="border-2 border-dashed border-border rounded-[2rem] flex flex-col items-center justify-center gap-4 p-8 bg-secondary-dark/5 dark:bg-white/5 hover:bg-accent/5 hover:border-accent/40 transition-all group aspect-[9/16]"
                     >
-                        <div className="relative aspect-video">
-                            <img src={video.thumbnail} alt="" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
-                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                <div className="w-14 h-14 rounded-full bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center text-white">
-                                    <Play size={24} fill="white" />
-                                </div>
-                            </div>
-                            <div className="absolute top-4 right-4 z-10">
-                                <button className="p-2.5 rounded-xl bg-black/60 backdrop-blur-md text-white hover:bg-rose-500 transition-colors">
-                                    <Trash2 size={16} onClick={() => handleDelete(video.id)} />
-                                </button>
-                            </div>
-                            <div className="absolute bottom-4 left-4 z-10 px-3 py-1 rounded-full bg-black/60 backdrop-blur-md text-[10px] text-white font-bold uppercase tracking-tighter">
-                                {video.date}
-                            </div>
+                        <div className="w-14 h-14 rounded-2xl bg-secondary-dark/10 dark:bg-white/10 flex items-center justify-center text-muted-foreground group-hover:text-accent group-hover:bg-accent/10 transition-all shadow-sm">
+                            <Plus size={32} />
                         </div>
-
-                        <div className="p-6">
-                            <div className="flex items-center justify-between mb-2">
-                                <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-accent">{video.product}</span>
-                            </div>
-                            <h3 className="text-lg font-bold tracking-tight mb-4 group-hover:text-accent transition-colors">{video.title}</h3>
-
-                            <div className="flex items-center justify-between pt-4 border-t border-border">
-                                <div className="flex items-center gap-4 text-muted-foreground text-xs font-medium">
-                                    <span className="flex items-center gap-1.5"><Heart size={14} className="text-rose-500" /> {video.likes.toLocaleString()}</span>
-                                    <span className="flex items-center gap-1.5"><Eye size={14} /> {video.views.toLocaleString()}</span>
-                                </div>
-                                <button className="flex items-center gap-1 text-xs font-bold uppercase tracking-widest text-muted-foreground hover:text-accent transition-colors">
-                                    Edit <ChevronRight size={14} />
-                                </button>
-                            </div>
+                        <div className="text-center">
+                            <h4 className="font-bold text-base mb-1">Add Reel</h4>
+                            <p className="text-[10px] text-muted-foreground uppercase tracking-widest">Vertical Video</p>
                         </div>
-                    </motion.div>
-                ))}
+                    </button>
+                </div>
+            )}
 
-                {/* Upload Card */}
-                <button
-                    onClick={() => setIsModalOpen(true)}
-                    className="border-2 border-dashed border-border rounded-3xl flex flex-col items-center justify-center gap-4 p-8 bg-secondary-dark/5 dark:bg-white/5 hover:bg-accent/5 hover:border-accent/40 transition-all group min-h-[350px]"
-                >
-                    <div className="w-16 h-16 rounded-2xl bg-secondary-dark/10 dark:bg-white/10 flex items-center justify-center text-muted-foreground group-hover:text-accent group-hover:bg-accent/10 transition-all">
-                        <Plus size={32} />
-                    </div>
-                    <div className="text-center">
-                        <h4 className="font-bold text-lg mb-1">Add New Reel</h4>
-                        <p className="text-xs text-muted-foreground uppercase tracking-widest">Showcase your products</p>
-                    </div>
-                </button>
-            </div>
-
-            {/* Upload Modal */}
+            {/* Upload/Edit Modal */}
             <AnimatePresence>
                 {isModalOpen && (
                     <>
@@ -194,44 +275,46 @@ export default function VideoManagementPage() {
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
-                            onClick={() => setIsModalOpen(false)}
+                            onClick={resetModal}
                             className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm"
                         />
                         <motion.div
                             initial={{ opacity: 0, scale: 0.9, y: 20 }}
                             animate={{ opacity: 1, scale: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.9, y: 20 }}
-                            className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[70] w-full max-w-xl bg-card border border-border rounded-[32px] overflow-hidden luxury-shadow"
+                            className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[70] w-full max-w-xl max-h-[90vh] bg-card border border-border rounded-[32px] overflow-hidden luxury-shadow flex flex-col"
                         >
-                            <div className="p-8 border-b border-border flex items-center justify-between bg-secondary-dark/5 dark:bg-white/5">
+                            <div className="p-8 border-b border-border flex items-center justify-between bg-secondary-dark/5 dark:bg-white/5 flex-shrink-0">
                                 <div className="flex items-center gap-3">
                                     <div className="p-3 bg-accent/20 rounded-2xl text-accent">
                                         <Film size={24} />
                                     </div>
                                     <div>
-                                        <h2 className="text-xl font-bold tracking-tight">Upload Showcase</h2>
-                                        <p className="text-xs text-muted-foreground mt-0.5 uppercase tracking-widest">Video Content Manager</p>
+                                        <h2 className="text-xl font-bold tracking-tight">{editingVideo ? "Edit Details" : "Upload Showcase"}</h2>
+                                        <p className="text-xs text-muted-foreground mt-0.5 uppercase tracking-widest">{editingVideo ? "Update Video Metadata" : "Video Content Manager"}</p>
                                     </div>
                                 </div>
                                 <button
-                                    onClick={() => setIsModalOpen(false)}
+                                    onClick={resetModal}
                                     className="p-2 rounded-xl hover:bg-secondary-dark/10 dark:hover:bg-white/10 text-muted-foreground transition-all"
                                 >
                                     <X size={24} />
                                 </button>
                             </div>
 
-                            <div className="p-8 space-y-6">
+                            <div className="p-8 space-y-6 overflow-y-auto flex-1 custom-scrollbar">
                                 <div className="space-y-4">
                                     <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Select Product</label>
                                     <div className="relative">
                                         <select
-                                            defaultValue=""
+                                            id="productSelect"
+                                            value={selectedProductId}
+                                            onChange={(e) => setSelectedProductId(e.target.value)}
                                             className="w-full bg-secondary-dark/5 dark:bg-white/5 border border-border rounded-xl py-4 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-accent transition-all appearance-none cursor-pointer text-foreground"
                                         >
-                                            <option value="" disabled className="bg-card text-foreground">Related Product</option>
-                                            {availableProducts.map((p, i) => (
-                                                <option key={i} value={p} className="bg-card text-foreground py-2 outline-none">{p}</option>
+                                            <option value="" disabled className="bg-card text-foreground text-muted-foreground">Select Related Product</option>
+                                            {products.map((p) => (
+                                                <option key={p.id} value={p.id} className="bg-card text-foreground py-2 outline-none">{p.title}</option>
                                             ))}
                                         </select>
                                         <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground">
@@ -240,62 +323,113 @@ export default function VideoManagementPage() {
                                     </div>
                                 </div>
 
-                                <div className="space-y-4">
-                                    <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Video Asset</label>
-                                    <div
-                                        onClick={() => fileInputRef.current?.click()}
-                                        onDragOver={handleDragOver}
-                                        onDragLeave={handleDragLeave}
-                                        onDrop={handleDrop}
-                                        className={cn(
-                                            "aspect-video rounded-3xl border-2 border-dashed flex flex-col items-center justify-center gap-4 transition-all cursor-pointer group py-10",
-                                            isDragging ? "bg-accent/10 border-accent scale-[1.02]" : "bg-secondary-dark/5 dark:bg-white/5 border-border hover:bg-accent/5 hover:border-accent/40"
-                                        )}
-                                    >
-                                        <input
-                                            type="file"
-                                            ref={fileInputRef}
-                                            className="hidden"
-                                            accept="video/*"
-                                            onChange={handleFileChange}
-                                        />
-                                        <div className={cn(
-                                            "w-14 h-14 rounded-full flex items-center justify-center transition-all",
-                                            isDragging ? "bg-accent text-primary-dark" : "bg-secondary-dark/10 dark:bg-white/10 text-muted-foreground group-hover:text-accent group-hover:bg-accent/10"
-                                        )}>
-                                            <Upload size={28} />
-                                        </div>
-                                        <div className="text-center">
-                                            <p className="text-sm font-semibold">{isDragging ? "Drop your video now" : "Click to upload or drag and drop"}</p>
-                                            <p className="text-[10px] text-muted-foreground mt-1 uppercase tracking-tighter">MP4, MOV (Max 50MB, Recommended 9:16)</p>
+                                {!editingVideo && (
+                                    <div className="space-y-4">
+                                        <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Video Asset</label>
+                                        <div
+                                            onClick={() => fileInputRef.current?.click()}
+                                            onDragOver={handleDragOver}
+                                            onDragLeave={handleDragLeave}
+                                            onDrop={handleDrop}
+                                            className={cn(
+                                                "aspect-[9/16] max-h-[400px] mx-auto w-full max-w-[250px] rounded-3xl border-2 border-dashed flex flex-col items-center justify-center gap-4 transition-all cursor-pointer group relative overflow-hidden",
+                                                isDragging ? "bg-accent/10 border-accent scale-[1.02]" : "bg-secondary-dark/5 dark:bg-white/5 border-border hover:bg-accent/5 hover:border-accent/40"
+                                            )}
+                                        >
+                                            <input
+                                                type="file"
+                                                ref={fileInputRef}
+                                                className="hidden"
+                                                accept="video/*"
+                                                onChange={handleFileChange}
+                                            />
+                                            {videoPreview ? (
+                                                <div className="absolute inset-0 w-full h-full">
+                                                    <video src={videoPreview} className="w-full h-full object-cover" />
+                                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                                                        <Upload className="text-white" size={32} />
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <>
+                                                    <div className={cn(
+                                                        "w-14 h-14 rounded-full flex items-center justify-center transition-all",
+                                                        isDragging ? "bg-accent text-primary-dark" : "bg-secondary-dark/10 dark:bg-white/10 text-muted-foreground group-hover:text-accent group-hover:bg-accent/10"
+                                                    )}>
+                                                        <Upload size={28} />
+                                                    </div>
+                                                    <div className="text-center">
+                                                        <p className="text-sm font-semibold">{isDragging ? "Drop your video now" : "Click to upload or drag and drop"}</p>
+                                                        <p className="text-[10px] text-muted-foreground mt-1 uppercase tracking-tighter">MP4, MOV (Max 50MB, Recommended 9:16)</p>
+                                                    </div>
+                                                </>
+                                            )}
                                         </div>
                                     </div>
-                                </div>
+                                )}
 
                                 <div className="space-y-4">
-                                    <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Display Title</label>
+                                    <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Display Title (Notes)</label>
                                     <input
+                                        id="videoTitle"
                                         type="text"
+                                        value={videoTitle}
+                                        onChange={(e) => setVideoTitle(e.target.value)}
                                         placeholder="e.g. Traditional Dress Showcase"
                                         className="w-full bg-secondary-dark/5 dark:bg-white/5 border border-border rounded-xl py-4 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-accent transition-all"
                                     />
                                 </div>
                             </div>
 
-                            <div className="p-8 bg-secondary-dark/5 dark:bg-white/5 border-t border-border flex gap-4">
+                            <div className="p-8 bg-secondary-dark/5 dark:bg-white/5 border-t border-border flex gap-4 flex-shrink-0">
                                 <button
-                                    onClick={() => setIsModalOpen(false)}
+                                    onClick={resetModal}
                                     className="flex-1 py-4 rounded-2xl border border-border text-sm font-bold uppercase tracking-widest hover:bg-secondary-dark/10 dark:hover:bg-white/10 transition-all"
                                 >
                                     Cancel
                                 </button>
                                 <button
-                                    onClick={() => setIsModalOpen(false)}
-                                    className="flex-[2] py-4 rounded-2xl bg-accent text-primary-dark text-sm font-bold uppercase tracking-widest hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-lg shadow-accent/20"
+                                    onClick={handleUpload}
+                                    disabled={isUploading}
+                                    className="flex-[2] py-4 rounded-2xl bg-accent text-primary-dark text-sm font-bold uppercase tracking-widest hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center gap-2 shadow-lg shadow-accent/20"
                                 >
-                                    <Check size={18} /> Publish Reel
+                                    {isUploading ? (editingVideo ? "Saving..." : "Uploading...") : <><Check size={18} /> {editingVideo ? "Save Changes" : "Publish Reel"}</>}
                                 </button>
                             </div>
+                        </motion.div>
+                    </>
+                )}
+            </AnimatePresence>
+
+            {/* Video Player Modal */}
+            <AnimatePresence>
+                {playingVideo && (
+                    <>
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            onClick={() => setPlayingVideo(null)}
+                            className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-xl"
+                        />
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.9 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.9 }}
+                            className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[110] w-full max-w-[400px] h-[85vh] aspect-[9/16] bg-black rounded-[40px] overflow-hidden shadow-2xl border border-white/10"
+                        >
+                            <button
+                                onClick={() => setPlayingVideo(null)}
+                                className="absolute top-8 right-6 z-[120] p-3 rounded-full bg-black/40 hover:bg-black/60 text-white backdrop-blur-md transition-all border border-white/10"
+                            >
+                                <X size={24} />
+                            </button>
+                            <video
+                                src={getVideoUrl(playingVideo.video_url)}
+                                className="w-full h-full"
+                                controls
+                                autoPlay
+                            />
                         </motion.div>
                     </>
                 )}

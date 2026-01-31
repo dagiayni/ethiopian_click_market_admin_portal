@@ -13,7 +13,8 @@ import {
     Menu,
     X,
     ChevronRight,
-    UserCircle
+    UserCircle,
+    LogOut
 } from "lucide-react";
 import { cn } from "../lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
@@ -45,12 +46,31 @@ const menuItems = [
 
 export function Sidebar() {
     const [isOpen, setIsOpen] = useState(false);
+    const [showLogout, setShowLogout] = useState(false);
+    const [adminInfo, setAdminInfo] = useState({ name: "Admin User", phone: "+251911000000" });
     const pathname = usePathname();
+
+    useEffect(() => {
+        if (typeof window !== "undefined") {
+            const name = localStorage.getItem("admin_name");
+            const phone = localStorage.getItem("admin_phone");
+            if (name && phone) {
+                setAdminInfo({ name, phone });
+            }
+        }
+    }, []);
 
     // Close sidebar on navigation on mobile
     useEffect(() => {
         setIsOpen(false);
     }, [pathname]);
+
+    const handleLogout = () => {
+        localStorage.removeItem("admin_token");
+        localStorage.removeItem("admin_name");
+        localStorage.removeItem("admin_phone");
+        window.location.reload();
+    };
 
     return (
         <>
@@ -152,16 +172,40 @@ export function Sidebar() {
                     </nav>
 
                     {/* Footer / User Profile */}
-                    <div className="mt-auto pt-8 border-t border-border">
-                        <div className="flex items-center gap-3 px-2">
-                            <div className="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center border border-accent/30">
+                    <div className="mt-auto pt-8 border-t border-border relative">
+                        <AnimatePresence>
+                            {showLogout && (
+                                <motion.div
+                                    initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                                    exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                                    className="absolute bottom-full left-0 w-full mb-4 p-2 bg-card border border-border rounded-2xl shadow-2xl z-50"
+                                >
+                                    <button
+                                        onClick={handleLogout}
+                                        className="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-rose-500/10 text-rose-500 transition-all font-bold text-xs uppercase tracking-widest"
+                                    >
+                                        <LogOut size={16} /> Logout Account
+                                    </button>
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+
+                        <button
+                            onClick={() => setShowLogout(!showLogout)}
+                            className={cn(
+                                "w-full flex items-center gap-3 px-2 py-3 rounded-2xl transition-all duration-200 text-left",
+                                showLogout ? "bg-secondary-dark/10 dark:bg-white/10" : "hover:bg-secondary-dark/5 dark:hover:bg-white/5"
+                            )}
+                        >
+                            <div className="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center border border-accent/30 flex-shrink-0">
                                 <UserCircle className="text-accent" size={24} />
                             </div>
-                            <div className="flex flex-col">
-                                <span className="text-sm font-semibold">Admin User</span>
-                                <span className="text-[10px] text-muted-foreground">admin@ethiopianclick.com</span>
+                            <div className="flex flex-col min-w-0 pr-2">
+                                <span className="text-sm font-semibold truncate">{adminInfo.name}</span>
+                                <span className="text-[10px] text-muted-foreground truncate">{adminInfo.phone}</span>
                             </div>
-                        </div>
+                        </button>
                     </div>
                 </div>
             </motion.aside>

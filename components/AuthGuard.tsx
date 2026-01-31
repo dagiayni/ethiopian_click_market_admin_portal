@@ -1,26 +1,49 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Lock, ArrowRight, ShieldCheck } from "lucide-react";
+import { Lock, ArrowRight, ShieldCheck, Phone, Key } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { adminApi } from "@/lib/api";
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
     const [isAuthenticated, setIsAuthenticated] = useState(false);
+    const [phoneNumber, setPhoneNumber] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState(false);
+    const [isLoading, setIsLoading] = useState(false);
 
-    const CORRECT_PASSWORD = "!Ethi0p!aClick";
-
-    const handleLogin = (e: React.FormEvent) => {
-        e.preventDefault();
-        if (password === CORRECT_PASSWORD) {
+    useEffect(() => {
+        const token = localStorage.getItem("admin_token");
+        if (token) {
             setIsAuthenticated(true);
-            setError(false);
-        } else {
+        }
+    }, []);
+
+    const handleLogin = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setIsLoading(true);
+        setError(false);
+
+        try {
+            // Prepend +251 and strip leading zero if user entered it
+            const cleanPhone = phoneNumber.replace(/^0+/, '').replace(/\s+/g, '');
+            const fullPhone = `+251${cleanPhone}`;
+
+            const response = await adminApi.login(fullPhone, password);
+            if (response.token) {
+                localStorage.setItem("admin_token", response.token);
+                localStorage.setItem("admin_name", response.user?.name || "Admin User");
+                localStorage.setItem("admin_phone", response.user?.phone_number || fullPhone);
+                setIsAuthenticated(true);
+            } else {
+                throw new Error("Login failed");
+            }
+        } catch (err) {
             setError(true);
             setPassword("");
-            // Reset error after animation
-            setTimeout(() => setError(false), 500);
+            setTimeout(() => setError(false), 2000);
+        } finally {
+            setIsLoading(false);
         }
     };
 
@@ -58,24 +81,47 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
                         <div className="bg-secondary-dark/40 backdrop-blur-xl border border-white/10 p-8 rounded-[32px] luxury-shadow">
                             <form onSubmit={handleLogin} className="space-y-6">
                                 <div className="space-y-3">
-                                    <label className="text-[10px] font-bold uppercase tracking-widest text-white/50 ml-1">Access Password</label>
+                                    <label className="text-[10px] font-bold uppercase tracking-widest text-white/50 ml-1">Phone Number</label>
+                                    <div className="relative flex items-center group">
+                                        <div className="absolute left-2 top-2 bottom-2 flex items-center gap-2.5 px-4 bg-white/5 rounded-xl border border-white/10 group-focus-within:border-accent/30 transition-all pointer-events-none">
+                                            <span className="text-xl">🇪🇹</span>
+                                            <span className="text-[13px] font-black text-accent tracking-tighter">+251</span>
+                                        </div>
+                                        <input
+                                            type="tel"
+                                            inputMode="numeric"
+                                            value={phoneNumber}
+                                            onChange={(e) => {
+                                                const val = e.target.value.replace(/\D/g, '');
+                                                if (val.length <= 10) setPhoneNumber(val);
+                                            }}
+                                            placeholder="911 234 567"
+                                            className={`w-full bg-white/5 border ${error ? 'border-rose-500 animate-shake' : 'border-white/10'} rounded-2xl py-4 pl-32 pr-5 text-white placeholder:text-white/10 focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/30 transition-all tracking-[0.25em] font-medium`}
+                                            autoFocus
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="space-y-3">
+                                    <label className="text-[10px] font-bold uppercase tracking-widest text-white/50 ml-1">Password</label>
                                     <div className="relative">
+                                        <Key className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30" size={16} />
                                         <input
                                             type="password"
                                             value={password}
                                             onChange={(e) => setPassword(e.target.value)}
-                                            placeholder="Enter security key"
-                                            className={`w-full bg-white/5 border ${error ? 'border-rose-500 animate-shake' : 'border-white/10'} rounded-2xl py-4 px-5 text-white placeholder:text-white/20 focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/30 transition-all text-center tracking-widest`}
-                                            autoFocus
+                                            placeholder="Enter password"
+                                            className={`w-full bg-white/5 border ${error ? 'border-rose-500 animate-shake' : 'border-white/10'} rounded-2xl py-4 pl-12 pr-5 text-white placeholder:text-white/20 focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/30 transition-all tracking-widest`}
                                         />
                                     </div>
                                 </div>
 
                                 <button
                                     type="submit"
-                                    className="w-full group bg-accent text-primary-dark py-4 rounded-2xl font-bold uppercase tracking-widest text-sm flex items-center justify-center gap-3 hover:opacity-90 active:scale-[0.98] transition-all shadow-lg shadow-accent/20"
+                                    disabled={isLoading}
+                                    className="w-full group bg-accent text-primary-dark py-4 rounded-2xl font-bold uppercase tracking-widest text-sm flex items-center justify-center gap-3 hover:opacity-90 active:scale-[0.98] transition-all shadow-lg shadow-accent/20 disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                    Unlock Dashboard <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
+                                    {isLoading ? "Unlocking..." : "Unlock Dashboard"} <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
                                 </button>
                             </form>
                         </div>

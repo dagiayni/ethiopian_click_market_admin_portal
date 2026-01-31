@@ -1,3 +1,5 @@
+"use client";
+
 import {
   TrendingUp,
   Users,
@@ -7,39 +9,61 @@ import {
   ArrowDownRight,
   ShoppingBag
 } from "lucide-react";
-
-const stats = [
-  {
-    title: "Total Revenue",
-    value: "$45,231.89",
-    change: "+20.1%",
-    trend: "up",
-    icon: DollarSign,
-  },
-  {
-    title: "Active Clients",
-    value: "2,350",
-    change: "+180.1%",
-    trend: "up",
-    icon: Users,
-  },
-  {
-    title: "Product Sales",
-    value: "+12,234",
-    change: "+19%",
-    trend: "up",
-    icon: Package,
-  },
-  {
-    title: "Active Now",
-    value: "+573",
-    change: "+201 since last hour",
-    trend: "up",
-    icon: TrendingUp,
-  },
-];
+import { useEffect, useState } from "react";
+import { adminApi } from "@/lib/api";
 
 export default function Home() {
+  const [stats, setStats] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchAnalytics = () => {
+    setLoading(true);
+    adminApi.getAnalytics()
+      .then(data => {
+        const formattedStats = [
+          {
+            title: "Total Revenue",
+            value: `$${data.total_revenue.toLocaleString()}`,
+            change: "+20.1%",
+            trend: "up",
+            icon: DollarSign,
+          },
+          {
+            title: "Active Clients",
+            value: data.active_clients.toLocaleString(),
+            change: "+180.1%",
+            trend: "up",
+            icon: Users,
+          },
+          {
+            title: "Product Sales",
+            value: data.total_products.toLocaleString(),
+            change: "+19%",
+            trend: "up",
+            icon: Package,
+          },
+          {
+            title: "Active Now",
+            value: data.active_now.toLocaleString(),
+            change: "+201 since last hour",
+            trend: "up",
+            icon: TrendingUp,
+          },
+        ];
+        setStats(formattedStats);
+        setError(null);
+      })
+      .catch(err => {
+        console.error(err);
+        setError(err.message || "Failed to load dashboard data");
+      })
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchAnalytics();
+  }, []);
   return (
     <div className="space-y-10">
       {/* Welcome Header */}
@@ -54,7 +78,16 @@ export default function Home() {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {stats.map((stat, i) => (
+        {loading ? (
+          [1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-40 rounded-2xl bg-card border border-border animate-pulse" />
+          ))
+        ) : error ? (
+          <div className="col-span-1 md:col-span-2 lg:col-span-4 p-12 rounded-2xl bg-card border border-border flex flex-col items-center justify-center gap-4 text-center">
+            <p className="text-rose-500 font-medium uppercase tracking-widest text-xs">Error: {error}</p>
+            <button onClick={fetchAnalytics} className="text-accent underline text-xs uppercase tracking-widest font-bold">Retry Loading</button>
+          </div>
+        ) : stats?.map((stat: any, i: number) => (
           <div
             key={i}
             className="p-6 rounded-2xl bg-card border border-border luxury-shadow group hover:border-accent/40 transition-all duration-300"
