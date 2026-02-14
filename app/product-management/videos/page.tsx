@@ -21,9 +21,28 @@ import { adminApi, BASE_URL } from "@/lib/api";
 
 const getVideoUrl = (url: string | null) => {
     if (!url) return "";
-    if (url.startsWith('http')) return url;
-    const cleanPath = url.replace(/^\/?(uploads\/)?/, '');
-    return `${BASE_URL}/uploads/${cleanPath}`;
+
+    let finalUrl = url;
+
+    if (url.startsWith('http')) {
+        if (finalUrl.includes('/uploads/') && !finalUrl.includes('/public/uploads/')) {
+            finalUrl = finalUrl.replace('/uploads/', '/public/uploads/');
+        }
+
+        // Enforce HTTPS if BASE_URL is https
+        if (BASE_URL.startsWith('https') && finalUrl.startsWith('http:')) {
+            finalUrl = finalUrl.replace('http:', 'https:');
+        }
+        return finalUrl;
+    }
+
+    let cleanPath = url.replace(/^\//, ''); // Remove leading slash
+    if (cleanPath.startsWith('uploads/')) {
+        cleanPath = 'public/' + cleanPath;
+    }
+
+    finalUrl = `${BASE_URL}/${cleanPath}`;
+    return finalUrl;
 };
 
 export default function VideoManagementPage() {
@@ -189,7 +208,7 @@ export default function VideoManagementPage() {
                     <button onClick={fetchData} className="text-accent underline text-xs uppercase tracking-widest font-bold">Retry</button>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6">
                     {videos.map((video) => (
                         <motion.div
                             layout
@@ -198,9 +217,12 @@ export default function VideoManagementPage() {
                         >
                             <div className="relative aspect-[9/16] bg-black overflow-hidden">
                                 <video
-                                    src={getVideoUrl(video.video_url)}
+                                    src={getVideoUrl(video.video_url) + "#t=0.1"}
+                                    poster={video.product?.image_url ? getVideoUrl(video.product.image_url) : undefined}
                                     className="w-full h-full object-cover"
                                     preload="metadata"
+                                    playsInline
+                                    muted
                                 />
                                 <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                                     <button
@@ -227,10 +249,10 @@ export default function VideoManagementPage() {
 
                             <div className="p-5 flex flex-col flex-1">
                                 <div className="mb-3">
-                                    <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-accent block mb-1">
+                                    <span className="text-[8px] sm:text-[10px] font-bold uppercase tracking-[0.15em] text-accent block mb-1">
                                         {video.product?.title || "No Linked Product"}
                                     </span>
-                                    <h3 className="text-base font-bold tracking-tight line-clamp-2 leading-tight">
+                                    <h3 className="text-sm sm:text-base font-bold tracking-tight line-clamp-1 sm:line-clamp-2 leading-tight">
                                         {video.title || video.product?.title || "Video Showcase"}
                                     </h3>
                                 </div>
@@ -254,14 +276,15 @@ export default function VideoManagementPage() {
                     {/* Upload Card */}
                     <button
                         onClick={() => setIsModalOpen(true)}
-                        className="border-2 border-dashed border-border rounded-[2rem] flex flex-col items-center justify-center gap-4 p-8 bg-secondary-dark/5 dark:bg-white/5 hover:bg-accent/5 hover:border-accent/40 transition-all group aspect-[9/16]"
+                        className="border-2 border-dashed border-border rounded-[1.5rem] sm:rounded-[2rem] flex flex-col items-center justify-center gap-2 sm:gap-4 p-4 sm:p-8 bg-secondary-dark/5 dark:bg-white/5 hover:bg-accent/5 hover:border-accent/40 transition-all group aspect-[9/16]"
                     >
-                        <div className="w-14 h-14 rounded-2xl bg-secondary-dark/10 dark:bg-white/10 flex items-center justify-center text-muted-foreground group-hover:text-accent group-hover:bg-accent/10 transition-all shadow-sm">
-                            <Plus size={32} />
+                        <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-secondary-dark/10 dark:bg-white/10 flex items-center justify-center text-muted-foreground group-hover:text-accent group-hover:bg-accent/10 transition-all shadow-sm">
+                            <Plus size={24} className="sm:hidden" />
+                            <Plus size={32} className="hidden sm:block" />
                         </div>
                         <div className="text-center">
-                            <h4 className="font-bold text-base mb-1">Add Reel</h4>
-                            <p className="text-[10px] text-muted-foreground uppercase tracking-widest">Vertical Video</p>
+                            <h4 className="font-bold text-sm sm:text-base mb-1">Add Reel</h4>
+                            <p className="text-[8px] sm:text-[10px] text-muted-foreground uppercase tracking-widest">Vertical Video</p>
                         </div>
                     </button>
                 </div>

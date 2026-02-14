@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { cn } from "../lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
+import Image from "next/image";
 
 const menuItems = [
     {
@@ -108,11 +109,14 @@ export function Sidebar() {
             >
                 <div className="flex flex-col h-full py-8 px-6">
                     {/* Logo - Adjusted for mobile hamburger space */}
-                    <div className="mb-10 px-2 pt-10 lg:pt-0">
-                        <h2 className="text-xl font-light tracking-[0.2em] text-foreground uppercase">
-                            Ethiopian <span className="text-accent font-medium">Click</span>
-                        </h2>
-                        <p className="text-[10px] text-muted-foreground tracking-widest mt-1 uppercase">Admin Portal</p>
+                    <div className="mb-10 px-2 pt-10 lg:pt-0 flex items-center gap-3">
+                        <Image src="/logo.png" alt="Logo" width={40} height={40} className="w-10 h-10 object-contain rounded-lg shadow-accent/10 shadow-lg" />
+                        <div className="flex flex-col">
+                            <h2 className="text-sm font-light tracking-[0.2em] text-foreground uppercase">
+                                Ethiopian <span className="text-accent font-medium leading-none">Market</span>
+                            </h2>
+                            <p className="text-[9px] text-muted-foreground tracking-widest mt-1 uppercase">Admin Access</p>
+                        </div>
                     </div>
 
                     {/* Navigation Items */}

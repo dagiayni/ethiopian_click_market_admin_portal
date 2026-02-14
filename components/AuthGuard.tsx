@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { Lock, ArrowRight, ShieldCheck, Phone, Key } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { adminApi } from "@/lib/api";
+import Image from "next/image";
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
     const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -69,11 +70,11 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
                         className="w-full max-w-md"
                     >
                         <div className="flex flex-col items-center text-center mb-10">
-                            <div className="w-20 h-20 rounded-3xl bg-accent/10 border border-accent/20 flex items-center justify-center mb-6 luxury-shadow">
-                                <Lock className="text-accent" size={32} />
+                            <div className="mb-6 luxury-shadow scale-110">
+                                <Image src="/logo.png" alt="Logo" width={80} height={80} className="w-20 h-20 object-contain rounded-2xl" />
                             </div>
                             <h1 className="text-3xl font-light tracking-[0.2em] text-white uppercase mb-2">
-                                Ethiopian <span className="text-accent font-medium">Click</span>
+                                Ethiopian <span className="text-accent font-medium">Click Market</span>
                             </h1>
                             <p className="text-xs text-white/40 tracking-[0.3em] uppercase">Private Admin Access</p>
                         </div>

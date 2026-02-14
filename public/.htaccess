@@ -1,0 +1,27 @@
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # 1. Handle Trailing Slashes
+  # If it's a directory but we have a matching .html file, served it
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{REQUEST_FILENAME}.html -f
+  RewriteRule ^ %{REQUEST_URI}.html [L]
+
+  # 2. Redirect /page.html to /page
+  RewriteCond %{THE_REQUEST} ^[A-Z]{3,9}\ /.*\.html\ HTTP/ [NC]
+  RewriteRule ^(.*)\.html$ /$1 [R=301,L]
+
+  # 3. Fallback for SPA routing
+  # If requested path doesn't exist, send it to the 404 handler or index.html
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^ index.html [L]
+</IfModule>
+
+# Disable directory listing for security
+Options -Indexes
+
+# Error Pages
+ErrorDocument 404 /404.html

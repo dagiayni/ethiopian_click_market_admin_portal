@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Ethiopian Click Market | Admin Admin Portal",
+  title: "Ethiopian Click Market | Admin Portal",
   description: "Luxury Admin Dashboard for Ethiopian Click Market",
 };
 

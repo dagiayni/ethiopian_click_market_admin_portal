@@ -21,11 +21,44 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useEffect } from "react";
 import { adminApi, BASE_URL } from "@/lib/api";
 
+
 const getImageUrl = (url: string | null) => {
     if (!url) return null;
-    if (url.startsWith('http')) return url;
-    const cleanPath = url.replace(/^\/?(uploads\/)?/, '');
-    return `${BASE_URL}/uploads/${cleanPath}`;
+
+    let finalUrl = url;
+
+    // Handle full URLs
+    if (url.startsWith('http')) {
+        // Fix: If we find a FULL URL that has /uploads/ but misses /public/, insert it.
+        // e.g. https://api.../uploads/products... -> https://api.../public/uploads/products...
+        if (finalUrl.includes('/uploads/') && !finalUrl.includes('/public/uploads/')) {
+            finalUrl = finalUrl.replace('/uploads/', '/public/uploads/');
+        }
+
+        // Enforce HTTPS
+        if (BASE_URL.startsWith('https') && finalUrl.startsWith('http:')) {
+            finalUrl = finalUrl.replace('http:', 'https:');
+        }
+        return finalUrl;
+    }
+
+    // Handle relative paths
+    // If it starts with 'uploads/', it's missing 'public/'. Add it.
+    let cleanPath = url.replace(/^\//, ''); // Remove leading slash
+    if (cleanPath.startsWith('uploads/')) {
+        cleanPath = 'public/' + cleanPath;
+    } else if (!cleanPath.startsWith('public/')) {
+        // If it's just a filename or some other path, assume it needs public/uploads
+        // Only if it doesn't look like a completely different path
+        if (!cleanPath.includes('/')) {
+            // It's likely just a filename
+            // We don't know the subfolder (products/videos) so we can't guess perfectly here
+            // But usually paths in DB are relative.
+        }
+    }
+
+    finalUrl = `${BASE_URL}/${cleanPath}`;
+    return finalUrl;
 };
 
 const initialProducts = [
@@ -77,6 +110,7 @@ export default function ProductsPage() {
     const [isDragging, setIsDragging] = useState(false);
     const [imagePreview, setImagePreview] = useState<string | null>(null);
     const [imageFile, setImageFile] = useState<File | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
@@ -174,6 +208,7 @@ export default function ProductsPage() {
         }
 
         try {
+            setIsSaving(true);
             if (editingProduct && editingProduct.id) {
                 const updated = await adminApi.updateProduct(editingProduct.id, formData);
                 setProducts(products.map(p => p.id === editingProduct.id ? updated : p));
@@ -185,6 +220,8 @@ export default function ProductsPage() {
             fetchProducts(); // Refresh to get all data correctly formatted
         } catch (err: any) {
             alert("Failed to save product: " + err.message);
+        } finally {
+            setIsSaving(false);
         }
     };
 
@@ -224,82 +261,131 @@ export default function ProductsPage() {
             {loading && <div className="text-center py-10 text-muted-foreground uppercase tracking-widest text-xs">Loading items...</div>}
             {error && <div className="text-center py-10 text-rose-500 uppercase tracking-widest text-xs">Error: {error}</div>}
 
-            {/* Products Table */}
+            {/* Products List - Responsive View */}
             {!loading && !error && (
-                <div className="bg-card border border-border rounded-3xl overflow-hidden luxury-shadow">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left">
-                            <thead>
-                                <tr className="border-b border-border bg-secondary-dark/5 dark:bg-white/5">
-                                    <th className="px-6 py-5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Product</th>
-                                    <th className="px-6 py-5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Category</th>
-                                    <th className="px-6 py-5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Price</th>
-                                    <th className="px-6 py-5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Status</th>
-                                    <th className="px-6 py-5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-border">
-                                {products.map((product) => (
-                                    <tr key={product.id} className="group hover:bg-secondary-dark/5 dark:hover:bg-white/5 transition-colors">
-                                        <td className="px-6 py-4">
-                                            <div className="flex items-center gap-4">
-                                                <div className="w-12 h-12 rounded-xl border border-border overflow-hidden bg-secondary-dark/5 dark:bg-white/5 flex-shrink-0 flex items-center justify-center text-muted-foreground font-bold">
-                                                    {getImageUrl(product.image_url || product.image) ? (
-                                                        <img src={getImageUrl(product.image_url || product.image)!} alt="" className="w-full h-full object-cover" />
-                                                    ) : (
-                                                        product.title.charAt(0)
-                                                    )}
-                                                </div>
-                                                <span className="text-sm font-semibold text-foreground group-hover:text-accent transition-colors">{product.title}</span>
-                                            </div>
-                                        </td>
-                                        <td className="px-6 py-4 text-sm text-muted-foreground">{product.category}</td>
-                                        <td className="px-6 py-4 text-sm font-bold text-foreground">${parseFloat(product.price).toFixed(2)}</td>
-                                        <td className="px-6 py-4">
-                                            <span className={cn(
-                                                "px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest",
-                                                product.status === "ACTIVE" || product.status === "Active" ? "bg-emerald-500/10 text-emerald-500 border border-emerald-500/20" :
-                                                    product.status === "DRAFT" || product.status === "Draft" ? "bg-amber-500/10 text-amber-500 border border-amber-500/20" :
-                                                        "bg-rose-500/10 text-rose-500 border border-rose-500/20"
-                                            )}>
-                                                {product.status}
-                                            </span>
-                                        </td>
-                                        <td className="px-6 py-4 text-right">
-                                            <div className="flex items-center justify-end gap-2">
-                                                <button
-                                                    onClick={() => openEditPanel(product)}
-                                                    className="p-2 rounded-lg hover:bg-accent/10 hover:text-accent transition-all text-muted-foreground"
-                                                >
-                                                    <Edit size={16} />
-                                                </button>
-                                                <button
-                                                    onClick={() => handleDelete(product.id)}
-                                                    className="p-2 rounded-lg hover:bg-rose-500/10 hover:text-rose-500 transition-all text-muted-foreground"
-                                                >
-                                                    <Trash2 size={16} />
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                <>
+                    {/* Mobile Card Grid (Visible on small screens) */}
+                    <div className="grid grid-cols-1 gap-4 md:hidden">
+                        {products.map((product) => (
+                            <div key={product.id} className="bg-card border border-border rounded-2xl p-4 luxury-shadow space-y-4">
+                                <div className="flex items-center gap-4">
+                                    <div className="w-16 h-16 rounded-xl border border-border overflow-hidden bg-secondary-dark/5 dark:bg-white/5 flex-shrink-0 flex items-center justify-center text-muted-foreground font-bold text-xl">
+                                        {getImageUrl(product.image_url || product.image) ? (
+                                            <img src={getImageUrl(product.image_url || product.image)!} alt="" className="w-full h-full object-cover" />
+                                        ) : (
+                                            product.title.charAt(0)
+                                        )}
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                        <h3 className="text-sm font-bold text-foreground truncate">{product.title}</h3>
+                                        <p className="text-xs text-muted-foreground">{product.category}</p>
+                                        <p className="text-sm font-bold text-accent mt-1">ETB {parseFloat(product.price).toFixed(2)}</p>
+                                    </div>
+                                    <div className="flex flex-col gap-2">
+                                        <button
+                                            onClick={() => openEditPanel(product)}
+                                            className="p-2 rounded-lg bg-accent/10 text-accent hover:bg-accent hover:text-primary-dark transition-all"
+                                        >
+                                            <Edit size={16} />
+                                        </button>
+                                        <button
+                                            onClick={() => handleDelete(product.id)}
+                                            className="p-2 rounded-lg bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white transition-all"
+                                        >
+                                            <Trash2 size={16} />
+                                        </button>
+                                    </div>
+                                </div>
+                                <div className="flex items-center justify-between pt-2 border-t border-border/50">
+                                    <span className={cn(
+                                        "px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest",
+                                        product.status === "ACTIVE" || product.status === "Active" ? "bg-emerald-500/10 text-emerald-500 border border-emerald-500/20" :
+                                            product.status === "DRAFT" || product.status === "Draft" ? "bg-amber-500/10 text-amber-500 border border-amber-500/20" :
+                                                "bg-rose-500/10 text-rose-500 border border-rose-500/20"
+                                    )}>
+                                        {product.status}
+                                    </span>
+                                </div>
+                            </div>
+                        ))}
                     </div>
 
-                    {/* Pagination Placeholder */}
-                    <div className="p-6 border-t border-border flex items-center justify-between">
-                        <p className="text-xs text-muted-foreground uppercase tracking-widest font-medium">Showing {products.length} products</p>
-                        <div className="flex gap-2">
-                            <button className="p-2 rounded-lg border border-border hover:bg-secondary-dark/5 dark:hover:bg-white/5 disabled:opacity-30" disabled>
-                                <ChevronLeft size={16} />
-                            </button>
-                            <button className="p-2 rounded-lg border border-border hover:bg-secondary-dark/5 dark:hover:bg-white/5">
-                                <ChevronRight size={16} />
-                            </button>
+                    {/* Desktop Table (Visible on medium screens and up) */}
+                    <div className="hidden md:block bg-card border border-border rounded-3xl overflow-hidden luxury-shadow">
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left">
+                                <thead>
+                                    <tr className="border-b border-border bg-secondary-dark/5 dark:bg-white/5">
+                                        <th className="px-6 py-5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Product</th>
+                                        <th className="px-6 py-5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Category</th>
+                                        <th className="px-6 py-5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Price</th>
+                                        <th className="px-6 py-5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Status</th>
+                                        <th className="px-6 py-5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-border">
+                                    {products.map((product) => (
+                                        <tr key={product.id} className="group hover:bg-secondary-dark/5 dark:hover:bg-white/5 transition-colors">
+                                            <td className="px-6 py-4">
+                                                <div className="flex items-center gap-4">
+                                                    <div className="w-12 h-12 rounded-xl border border-border overflow-hidden bg-secondary-dark/5 dark:bg-white/5 flex-shrink-0 flex items-center justify-center text-muted-foreground font-bold">
+                                                        {getImageUrl(product.image_url || product.image) ? (
+                                                            <img src={getImageUrl(product.image_url || product.image)!} alt="" className="w-full h-full object-cover" />
+                                                        ) : (
+                                                            product.title.charAt(0)
+                                                        )}
+                                                    </div>
+                                                    <span className="text-sm font-semibold text-foreground group-hover:text-accent transition-colors">{product.title}</span>
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4 text-sm text-muted-foreground">{product.category}</td>
+                                            <td className="px-6 py-4 text-sm font-bold text-foreground">ETB {parseFloat(product.price).toFixed(2)}</td>
+                                            <td className="px-6 py-4">
+                                                <span className={cn(
+                                                    "px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest",
+                                                    product.status === "ACTIVE" || product.status === "Active" ? "bg-emerald-500/10 text-emerald-500 border border-emerald-500/20" :
+                                                        product.status === "DRAFT" || product.status === "Draft" ? "bg-amber-500/10 text-amber-500 border border-amber-500/20" :
+                                                            "bg-rose-500/10 text-rose-500 border border-rose-500/20"
+                                                )}>
+                                                    {product.status}
+                                                </span>
+                                            </td>
+                                            <td className="px-6 py-4 text-right">
+                                                <div className="flex items-center justify-end gap-2">
+                                                    <button
+                                                        onClick={() => openEditPanel(product)}
+                                                        className="p-2 rounded-lg hover:bg-accent/10 hover:text-accent transition-all text-muted-foreground"
+                                                    >
+                                                        <Edit size={16} />
+                                                    </button>
+                                                    <button
+                                                        onClick={() => handleDelete(product.id)}
+                                                        className="p-2 rounded-lg hover:bg-rose-500/10 hover:text-rose-500 transition-all text-muted-foreground"
+                                                    >
+                                                        <Trash2 size={16} />
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        {/* Pagination Placeholder */}
+                        <div className="p-6 border-t border-border flex items-center justify-between">
+                            <p className="text-xs text-muted-foreground uppercase tracking-widest font-medium">Showing {products.length} products</p>
+                            <div className="flex gap-2">
+                                <button className="p-2 rounded-lg border border-border hover:bg-secondary-dark/5 dark:hover:bg-white/5 disabled:opacity-30" disabled>
+                                    <ChevronLeft size={16} />
+                                </button>
+                                <button className="p-2 rounded-lg border border-border hover:bg-secondary-dark/5 dark:hover:bg-white/5">
+                                    <ChevronRight size={16} />
+                                </button>
+                            </div>
                         </div>
                     </div>
-                </div>
+                </>
             )}
 
             {/* Side Slide-in Panel for Adding/Editing */}
@@ -415,7 +501,7 @@ export default function ProductsPage() {
                                                 </div>
                                             </div>
                                             <div className="space-y-2">
-                                                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Base Price ($)</label>
+                                                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Base Price (ETB)</label>
                                                 <input
                                                     type="number"
                                                     name="price"
@@ -473,9 +559,19 @@ export default function ProductsPage() {
                                     </button>
                                     <button
                                         type="submit"
-                                        className="flex-[2] py-4 rounded-2xl bg-accent text-primary-dark text-sm font-bold uppercase tracking-widest hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-lg shadow-accent/20"
+                                        disabled={isSaving}
+                                        className="flex-[2] py-4 rounded-2xl bg-accent text-primary-dark text-sm font-bold uppercase tracking-widest hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-lg shadow-accent/20 disabled:opacity-70 disabled:cursor-not-allowed"
                                     >
-                                        <Check size={18} /> {editingProduct ? "Save Changes" : "Create Product"}
+                                        {isSaving ? (
+                                            <>
+                                                <div className="w-4 h-4 border-2 border-primary-dark border-t-transparent rounded-full animate-spin" />
+                                                Processing...
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Check size={18} /> {editingProduct ? "Save Changes" : "Create Product"}
+                                            </>
+                                        )}
                                     </button>
                                 </div>
                             </form>

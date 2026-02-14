@@ -24,7 +24,7 @@ export default function Home() {
         const formattedStats = [
           {
             title: "Total Revenue",
-            value: `$${data.total_revenue.toLocaleString()}`,
+            value: `ETB ${data.total_revenue.toLocaleString()}`,
             change: "+20.1%",
             trend: "up",
             icon: DollarSign,
@@ -136,7 +136,7 @@ export default function Home() {
                   <p className="text-[11px] text-muted-foreground uppercase tracking-tighter">Customer Name</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-sm font-bold">$129.00</p>
+                  <p className="text-sm font-bold">ETB 129.00</p>
                   <p className="text-[10px] text-emerald-500 font-medium">Success</p>
                 </div>
               </div>
